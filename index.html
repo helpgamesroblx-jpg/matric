@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Матрица — выбор судьбы</title>
+<style>
+:root{--bg:#07101b;--panel:#0f1724;--accent:#00d084;--muted:#9aa7b2}
+*{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,Arial}
+body{margin:0;background:linear-gradient(180deg,#00111a,#000);color:#e6f6f0}
+.wrap{max-width:1100px;margin:20px auto;padding:20px;border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));box-shadow:0 12px 30px rgba(0,0,0,0.6)}
+header{display:flex;gap:14px;align-items:center}
+h1{margin:0;color:var(--accent);font-size:22px}
+.lead{margin:6px 0 14px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 380px;gap:18px}
+.card{background:var(--panel);padding:14px;border-radius:10px}
+.fates{display:flex;flex-direction:column;gap:10px}
+.fate{padding:12px;border-radius:8px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent);cursor:pointer;border:1px solid rgba(255,255,255,0.03)}
+.fate.selected{outline:2px solid rgba(0,208,132,0.12)}
+.controls{display:flex;gap:8px;margin-top:12px}
+button{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 12px;border-radius:8px;color:var(--accent);cursor:pointer}
+input,select{padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+.log{height:160px;overflow:auto;padding:8px;background:#061019;border-radius:8px;border:1px solid rgba(255,255,255,0.02);font-family:monospace;font-size:13px}
+.admin-log{height:240px;overflow:auto;padding:8px;background:#120a18;border-radius:8px;border:1px solid rgba(255,255,255,0.03);font-family:monospace;font-size:13px;color:#ffdca3}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
+.stat{padding:8px;border-radius:8px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent);text-align:center}
+.small{font-size:13px;color:var(--muted)}
+.admin-panel{margin-top:12px;padding:10px;border-radius:8px;background:linear-gradient(90deg,rgba(255,255,255,0.01),transparent);border:1px dashed rgba(255,255,255,0.03)}
+.flex{display:flex;gap:8px;align-items:center}
+footer{margin-top:12px;color:var(--muted);font-size:13px}
+.progress-bar{height:16px;border-radius:8px;background:#022;overflow:hidden;margin-top:6px}
+.progress-bar-inner{height:100%;width:0%;background:var(--accent);transition:width 0.2s;}
+@media(max-width:980px){.grid{grid-template-columns:1fr}}
+.end-career{position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.95);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:18px;padding:20px;text-align:center;z-index:999;border-radius:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div style="width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,#002b1f,#003335);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--accent)">M</div>
+<div>
+<h1>Матрица — выбор судьбы</h1>
+<div class="lead">Симуляция ролей с карьерой, опытом, опасностями и мониторингом.</div>
+</div>
+</header>
+
+<div class="grid" style="margin-top:12px">
+<section class="card">
+<h3>Игрок</h3>
+<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+<input id="playerId" placeholder="Имя игрока (id)" />
+<button id="setPlayer">Установить</button>
+<div class="small" id="curPlayerInfo" style="margin-left:auto"></div>
+</div>
+
+<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+<div style="flex:1">
+<div class="small">Выберите судьбу:</div>
+<div class="fates" id="fates">
+<div class="fate" data-id="programmer"><strong>Программист</strong><div class="small">Выбери ЯП и пиши модули.</div></div>
+<div class="fate" data-id="virus"><strong>Virus Maker</strong><div class="small">Симуляция вирусов — безопасно.</div></div>
+<div class="fate" data-id="antivirus"><strong>Антивирус</strong><div class="small">Создавай защиту и улучши модуль.</div></div>
+<div class="fate" data-id="internet"><strong>Интернет (Бета)</strong><div class="small">Защищай сайты, блокируй угрозы.</div></div>
+</div>
+</div>
+</div>
+
+<div id="roleOptions" style="margin-top:10px"></div>
+
+<div class="controls">
+<button id="doAction">Выполнить действие</button>
+<button id="save">Сохранить</button>
+<button id="reset">Сбросить</button>
+</div>
+
+<div class="progress-bar"><div class="progress-bar-inner" id="actionProgress"></div></div>
+
+<div style="margin-top:12px">
+<div class="small">Лог игрока:</div>
+<div class="log" id="playerLog"></div>
+</div>
+</section>
+
+<aside class="card">
+<h3>Профиль / Админ</h3>
+<div class="stats">
+<div class="stat">Уровень: <div id="level">1</div></div>
+<div class="stat">Опыт: <div id="xp">0</div></div>
+<div class="stat">Навыки: <div id="skills">0</div></div>
+<div class="stat">Репутация: <div id="rep">0</div></div>
+<div class="stat">Опасные пропущенные (Интернет): <div id="dangerCounter">0</div></div>
+</div>
+
+<div class="admin-panel">
+<div class="small">Админ — ввести ключ для мониторинга:</div>
+<div style="display:flex;gap:8px;margin-top:8px">
+<input id="adminKey" placeholder="Ключ администратора" />
+<button id="adminLogin">Войти как админ</button>
+</div>
+
+<div id="adminControls" style="display:none;margin-top:12px">
+<div class="small">Фильтр по игроку (playerId):</div>
+<div style="display:flex;gap:8px;margin-top:8px">
+<input id="filterPlayer" placeholder="оставь пустым — все" />
+<button id="applyFilter">Показать</button>
+</div>
+
+<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+<button id="exportJson">Экспорт JSON</button>
+<button id="exportCsv">Экспорт CSV</button>
+<button id="clearActions">Очистить логи действий</button>
+<button id="markMod">Назначить модератором</button>
+</div>
+
+<div style="margin-top:10px" class="small">Глобальный лог действий:</div>
+<div class="admin-log" id="adminLog"></div>
+
+<div style="margin-top:10px" class="small">Список сайтов (для модератора):</div>
+<div class="admin-log" id="siteLog"></div>
+</div>
+</div>
+
+<footer>
+<div class="small" style="margin-top:10px">Сохранение — localStorage. Всё безопасно.</div>
+</footer>
+</aside>
+</div>
+</div>
+
+<div id="endCareer" class="end-career" style="display:none"></div>
+
+<script>
+/* ==== Конфигурация ==== */
+const ADMIN_KEY = "XXX_KLKV69_XXX";
+const MAX_DANGER = 10;
+const ACTION_TIMES = { programmer:7, virus:5, antivirus:10, internet:6 };
+
+/* ==== Утилиты ==== */
+const nowISO = ()=>new Date().toISOString();
+const fmtTime = t=>new Date(t).toLocaleString();
+function uid(){return 'p_'+Math.random().toString(36).slice(2,9)}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+/* ==== Хранилище ==== */
+const ACTIONS_KEY='matrix_fate_actions';
+function loadActions(){try{return JSON.parse(localStorage.getItem(ACTIONS_KEY)||'[]')}catch(e){return[]}}
+function saveActions(arr){localStorage.setItem(ACTIONS_KEY,JSON.stringify(arr))}
+function pushAction(action){const arr=loadActions();arr.unshift(action);if(arr.length>200)arr.length=200;saveActions(arr);renderAdminLog();}
+
+/* ==== Игрок ==== */
+let currentPlayerId = null;
+let playerState={role:null,lang:null,level:1,xp:0,skills:0,rep:0,internetFull:false,mod:false,danger:0};
+function playerStorageKey(pid){return'matrix_fate_player_'+pid}
+function loadPlayer(pid){try{const raw=localStorage.getItem(playerStorageKey(pid));return raw?JSON.parse(raw):null}catch(e){return null}}
+function savePlayer(pid,state){try{localStorage.setItem(playerStorageKey(pid),JSON.stringify(state))}catch(e){}}
+
+/* ==== UI ==== */
+const fatesEl=document.getElementById('fates');
+const roleOptionsEl=document.getElementById('roleOptions');
+const playerLogEl=document.getElementById('playerLog');
+const adminLogEl=document.getElementById('adminLog');
+const siteLogEl=document.getElementById('siteLog');
+const endCareerEl=document.getElementById('endCareer');
+const actionProgressEl=document.getElementById('actionProgress');
+
+fatesEl.addEventListener('click',e=>{
+  const fateDiv=e.target.closest('.fate');
+  if(!fateDiv||!currentPlayerId)return;
+  [...fatesEl.children].forEach(c=>c.classList.remove('selected'));
+  fateDiv.classList.add('selected');
+  playerState.role=fateDiv.dataset.id;
+  playerState.lang=null;
+  playerState.danger=0;
+  updateRoleOptions();
+  logPlayer(`Вы выбрали судьбу: ${fateDiv.dataset.id}`);
+});
+
+function updateRoleOptions(){
+  roleOptionsEl.innerHTML='';
+  if(playerState.role==='programmer'){
+    const sel=document.createElement('select');
+    sel.id='langSelect';
+    ['JavaScript','Python','C++','Rust'].forEach(l=>{
+      const o=document.createElement('option');o.value=l;o.textContent=l;o.selected=l==='JavaScript';sel.appendChild(o);
+    });
+    roleOptionsEl.appendChild(document.createTextNode('Выберите язык: '));
+    roleOptionsEl.appendChild(sel);
+  }
+  if(playerState.role==='antivirus'){
+    const btn=document.createElement('button');btn.id='antivirusBtn';btn.textContent='Создать Антивирус';roleOptionsEl.appendChild(btn);
+    btn.addEventListener('click',()=>startAction('antivirus','Создание Антивируса',()=>{btn.textContent='Улучшить Антивирус'}));
+  }
+  if(playerState.role==='internet'){
+    const btn=document.createElement('button');btn.id='internetBtn';btn.textContent='Проверить сайт';roleOptionsEl.appendChild(btn);
+    btn.addEventListener('click',()=>startAction('internet','Проверка сайта',()=>{btn.textContent='Улучшить Защиту'}));
+  }
+  if(playerState.role==='virus'){
+    const btn=document.createElement('button');btn.id='virusBtn';btn.textContent='Симуляция вируса';roleOptionsEl.appendChild(btn);
+    btn.addEventListener('click',()=>startAction('virus','Создание вируса',()=>{}));
+  }
+}
+
+function logPlayer(msg){
+  const t=nowISO();
+  playerLogEl.innerHTML=`[${t}] ${escapeHtml(msg)}\n`+playerLogEl.innerHTML;
+  pushAction({time:t,player:currentPlayerId,msg});
+}
+
+function renderStats(){
+  document.getElementById('level').textContent=playerState.level;
+  document.getElementById('xp').textContent=playerState.xp;
+  document.getElementById('skills').textContent=playerState.skills;
+  document.getElementById('rep').textContent=playerState.rep;
+  document.getElementById('dangerCounter').textContent=playerState.danger;
+}
+
+function startAction(role,desc,callback){
+  if(!currentPlayerId)return alert('Выберите игрока!');
+  const timeSec=ACTION_TIMES[role]||5;
+  actionProgressEl.style.width='0%';
+  let elapsed=0;
+  roleOptionsEl.querySelectorAll('button').forEach(b=>b.disabled=true);
+  logPlayer(`${desc} начато (${timeSec} сек)`);
+  const interval=setInterval(()=>{
+    elapsed++;
+    actionProgressEl.style.width=`${Math.floor((elapsed/timeSec)*100)}%`;
+    if(elapsed>=timeSec){
+      clearInterval(interval);
+      roleOptionsEl.querySelectorAll('button').forEach(b=>b.disabled=false);
+      actionProgressEl.style.width='0%';
+      callback();
+      processActionOutcome(role);
+      renderStats();
+    }
+  },1000);
+}
+
+function processActionOutcome(role){
+  let xpGain=0,skillsGain=0,repGain=0,msg='';
+  if(role==='programmer'){
+    const lang=document.getElementById('langSelect').value;
+    playerState.lang=lang;
+    xpGain=5; skillsGain=3; repGain=2;
+    msg=`Вы выбрали ${lang}. Хороший выбор! +${xpGain} опыта`;
+  }else if(role==='virus'){
+    xpGain=10; skillsGain=10; repGain=5;
+    msg=`Вирус создан. +${xpGain} опыта`;
+  }else if(role==='antivirus'){
+    xpGain=8; skillsGain=5; repGain=5;
+    msg='Антивирус создан / улучшен. +'+xpGain+' опыта';
+  }else if(role==='internet'){
+    const danger=Math.random()<0.3;
+    if(danger){
+      playerState.danger++;
+      msg='Пропущен опасный сайт! Опасность +1';
+    }else{
+      xpGain=5; skillsGain=4; repGain=3;
+      msg='Сайт защищен. +'+xpGain+' опыта';
+    }
+    logSiteAction(msg);
+  }
+  playerState.xp+=xpGain;playerState.skills+=skillsGain;playerState.rep+=repGain;
+  logPlayer(msg);
+  checkCareerEnd();
+}
+
+function checkCareerEnd(){
+  if(playerState.danger>=MAX_DANGER){
+    endCareer(`Вы допустили слишком много опасных пропусков! Карьера окончена.\nОбщий опыт: ${playerState.xp}`);
+  }
+  // Можно добавить другие условия для конца карьеры:
+  if(playerState.xp>200){
+    endCareer(`Вы достигли вершины! Отличная работа.\nОбщий опыт: ${playerState.xp}`);
+  }
+}
+
+function endCareer(msg){
+  endCareerEl.textContent=msg;
+  endCareerEl.style.display='flex';
+  roleOptionsEl.querySelectorAll('button').forEach(b=>b.disabled=true);
+}
+
+/* ==== Админ ==== */
+let isAdmin=false;
+document.getElementById('adminLogin').addEventListener('click',()=>{
+  const key=document.getElementById('adminKey').value;
+  if(key===ADMIN_KEY){isAdmin=true;document.getElementById('adminControls').style.display='block';alert('Вы вошли как админ!');}
+  else alert('Неверный ключ!');
+});
+
+document.getElementById('applyFilter').addEventListener('click',renderAdminLog);
+function renderAdminLog(){
+  const arr=loadActions();
+  const filterId=document.getElementById('filterPlayer').value;
+  adminLogEl.innerHTML='';
+  arr.filter(a=>!filterId||a.player===filterId).forEach(a=>{
+    const div=document.createElement('div');
+    div.textContent=`[${a.time}] ${a.player||'?'}: ${a.msg}`;
+    adminLogEl.appendChild(div);
+  });
+}
+
+function logSiteAction(msg){
+  const s='SITE: '+msg;
+  const div=document.createElement('div');
+  div.textContent=`[${nowISO()}] ${s}`;
+  siteLogEl.prepend(div);
+}
+
+/* ==== Игрок ==== */
+document.getElementById('setPlayer').addEventListener('click',()=>{
+  const pid=document.getElementById('playerId').value.trim();
+  if(!pid)return alert('Введите ID игрока');
+  currentPlayerId=pid;
+  const state=loadPlayer(pid);
+  if(state)playerState=state;
+  else playerState={role:null,lang:null,level:1,xp:0,skills:0,rep:0,internetFull:false,mod:false,danger:0};
+  document.getElementById('curPlayerInfo').textContent=`Текущий игрок: ${pid}`;
+  updateRoleOptions();
+  renderStats();
+  logPlayer('Игрок выбран');
+});
+
+document.getElementById('save').addEventListener('click',()=>{if(currentPlayerId)savePlayer(currentPlayerId,playerState);logPlayer('Состояние сохранено');});
+document.getElementById('reset').addEventListener('click',()=>{if(confirm('Сбросить игрока?')){playerState={role:null,lang:null,level:1,xp:0,skills:0,rep:0,internetFull:false,mod:false,danger:0};updateRoleOptions();renderStats();}});
+
+</script>
+</body>
+</html>
